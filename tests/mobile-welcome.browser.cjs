@@ -9,7 +9,7 @@ const root = path.resolve('dist/avalon-ng/browser');
 assert.ok(fs.existsSync(path.join(root, 'index.html')), 'Eseguire npm run build prima del test UI');
 const output = path.resolve('dist/mobile-welcome-check');
 fs.mkdirSync(output, { recursive: true });
-const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2', '.ttf': 'font/ttf' };
+const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.ttf': 'font/ttf' };
 const server = createServer((req, res) => {
   const file = path.resolve(root, '.' + new URL(req.url, 'http://localhost').pathname);
   if (!file.startsWith(root + path.sep) && file !== root) { res.writeHead(403).end(); return; }
@@ -132,6 +132,45 @@ async function installNative(context, platform, cached = false, launchUrl = '', 
     const base = `http://127.0.0.1:${server.address().port}`;
     browser = await chromium.launch({ headless: true,
       channel: process.env.PLAYWRIGHT_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
+    for(const platform of ['ios','android']) {
+      const context=await browser.newContext({viewport:{width:platform==='ios'?390:320,height:844},reducedMotion:'no-preference'});
+      await installNative(context,platform);
+      let releaseProfile;const profileGate=new Promise(resolve=>releaseProfile=resolve);
+      await context.route('**/api/**',async route=>{
+        const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,OPTIONS'};
+        if(route.request().method()==='OPTIONS'){await route.fulfill({status:204,headers});return;}
+        const profile=new URL(route.request().url()).pathname==='/api/me';
+        if(profile)await profileGate;
+        await route.fulfill({headers,json:profile?{authenticated:true,linkedToCommunity:true,status:'LINKED',communityId:91,userId:77,permissions:[],role:'MEMBER',communityName:'Comunità fixture'}:[]});
+      });
+      const page=await context.newPage();await page.goto(base,{waitUntil:'domcontentloaded'});
+      const logo=page.locator('app-mobile-logo');await logo.waitFor();
+      assert.equal(await page.locator('app-mobile-home, app-mobile-welcome, app-native-auth-panel').count(),0);
+      const image=logo.locator('img');await image.evaluate(n=>n.decode());
+      assert.match(await image.getAttribute('src'),/layout\/images\/logo\/logo-cn.svg$/);
+      assert.equal(await image.evaluate(n=>getComputedStyle(n).animationDuration),'1.8s');
+      assert.equal(await logo.locator('main').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(245, 246, 250)','Original mobile background token applies before login');
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await page.screenshot({path:path.join(output,`logo-start-${platform}.png`),fullPage:true,animations:'disabled'});
+      await logo.waitFor({state:'detached'});
+      await page.getByRole('button',{name:'Accedi',exact:true}).click();
+      await page.getByLabel('Email',{exact:true}).fill('fixture@example.test');await page.locator('app-native-auth-panel button[type=submit]').click();
+      await page.getByLabel('Codice di verifica').fill('000000');await page.locator('app-native-auth-panel button[type=submit]').click();
+      await page.getByRole('heading',{name:'Accesso in corso...',exact:true}).waitFor();
+      assert.equal(await logo.count(),0,'No success animation while the backend profile is pending');
+      assert.equal(await page.locator('app-mobile-home').count(),0);
+      releaseProfile();await logo.waitFor();
+      assert.equal(await page.locator('app-mobile-home').count(),0,'Home cannot render underneath the transition');
+      await logo.waitFor({state:'detached'});await page.locator('app-mobile-home').waitFor();
+      assert.equal((await page.evaluate(()=>window.__nativeCalls)).filter(x=>x==='EntraNativeAuth.start').length,1);
+      await context.close();console.log(`PASS logo ${platform}: original SVG, cold start, verified profile before post-OTP animation, no content overlap`);
+    }
+    {
+      const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});await installNative(context,'ios');
+      const page=await context.newPage();await page.goto(base);await page.getByRole('button',{name:'Accedi',exact:true}).waitFor();
+      assert.equal(await page.locator('app-mobile-logo').count(),0,'Reduced motion does not impose the 1.8 second wait');
+      await context.close();console.log('PASS logo reduced motion: no imposed animation wait');
+    }
     for(const platform of ['ios','android']){
       const context=await browser.newContext({viewport:{width:390,height:844}});
       await installNative(context,platform,false,'https://test.eventidicomunita.it/invite/platform#token='+'C'.repeat(64));
@@ -1294,7 +1333,7 @@ async function installNative(context, platform, cached = false, launchUrl = '', 
       await page.waitForFunction(()=>document.querySelectorAll('[role="option"]').length===1);
       assert.match(await page.getByRole('option').innerText(),/Roma/);
       await page.getByRole('option',{name:'Santa Maria delle Grazie',exact:true}).click();
-      await page.getByText('Via Test 1 - Roma',{exact:true}).waitFor();
+      await page.locator('form small').filter({hasText:/^Via Test 1 - Roma$/}).waitFor();
       await page.getByLabel("La mia comunità non compare nell'elenco").check();
       await page.getByText('Richiesta di censimento: non crea una comunità né assegna un ruolo.',{exact:true}).waitFor();
       await page.locator('#backendCommunity').fill(String(number));

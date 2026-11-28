@@ -10,9 +10,44 @@ import {CurrentUserService} from '../src/app/auth/current-user.service';
 import {AuthService} from '../src/app/auth/auth.service';
 import {MobileAuthService} from '../src/app/auth/mobile-auth.service';
 import {App} from '../src/app';
+import {MobileLogoSequence} from '../src/app/auth/mobile-logo';
 import {rememberPlatformInvitation,clearPlatformInvitation} from '../src/app/auth/platform-invitation';
 
 const context={authenticated:true,linkedToCommunity:true,communityId:91,permissions:[],status:'LINKED'};
+
+test('logo is bounded, single-flight, cancellable and repeatable only on explicit play',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const logo=new MobileLogoSequence();
+ const first=logo.play(false);assert.equal(logo.visible(),true);assert.equal(logo.play(false),first);
+ t.mock.timers.tick(1799);assert.equal(logo.visible(),true);
+ t.mock.timers.tick(1);await first;assert.equal(logo.visible(),false);
+ const second=logo.play(false);logo.cancel();await second;assert.equal(logo.visible(),false);
+ t.mock.timers.tick(1800);assert.equal(logo.visible(),false);
+ const reduced=logo.play(true);t.mock.timers.tick(0);await reduced;assert.equal(logo.visible(),false);
+});
+
+for(const scenario of ['otp','restore','profile-error','logout'])test(`logo completion preserves profile and session gate: ${scenario}`,async()=>{
+ let release!:()=>void;const ready=new Promise<void>(resolve=>release=resolve);
+ let releaseLogo!:()=>void;const animation=new Promise<void>(resolve=>releaseLogo=resolve);
+ let plays=0,cancels=0,key='session';
+ const app:any=Object.create(App.prototype),requestedFlow=signal(scenario==='restore'?null:'signin');
+ Object.assign(app,{mobileAuth:{get sessionKey(){return key;},requestedFlow,signedIn:()=>true,error:()=>null,diagnostic:()=>null},
+   logo:{play:()=>{plays++;return animation;},cancel:()=>{cancels++;releaseLogo();}},
+   authService:{loginNative:async()=>{await ready;if(scenario==='profile-error')throw Error('Profile unavailable');}},
+   authenticated:signal(false),forceShowOutlet:signal(false),msalReady:signal(true),authErrorMessage:signal(null)});
+ const completing=app.completeNativeLogin();assert.equal(plays,0);assert.equal(app.authenticated(),false);
+ release();await Promise.resolve();await Promise.resolve();await Promise.resolve();
+ if(scenario==='otp'||scenario==='logout'){
+   assert.equal(plays,1);assert.equal(app.authenticated(),false);
+   if(scenario==='logout')key='new-session';
+   releaseLogo();
+ }
+ await completing;
+ assert.equal(app.authenticated(),scenario==='otp'||scenario==='restore');
+ if(scenario==='profile-error'){assert.equal(plays,0);assert.equal(cancels,1);}
+ if(scenario==='restore')assert.equal(plays,0,'Unlock/restore does not replay post-OTP animation');
+ if(scenario==='otp'){await app.completeNativeLogin();assert.equal(plays,1,'Retry/refresh does not replay logo');}
+});
 
 for(const native of [true,false])test(`pending invite navigation cannot hide an explicitly requested native login: native=${native}`,()=>{
  const app:any=Object.create(App.prototype);
@@ -136,7 +171,7 @@ test('already-current invitation route completes only after profile verification
 test('native login intent ends only after successful profile completion, so public refresh does not recreate invitation components',async()=>{
  let release!:()=>void;const ready=new Promise<void>(resolve=>release=resolve);
  const app:any=Object.create(App.prototype);const requestedFlow=signal('signin');
- Object.assign(app,{mobileAuth:{sessionKey:'session',requestedFlow},authService:{loginNative:()=>ready},authenticated:signal(false),forceShowOutlet:signal(false),msalReady:signal(true),authErrorMessage:signal(null)});
+ Object.assign(app,{mobileAuth:{sessionKey:'session',requestedFlow,signedIn:()=>true},logo:{play:async()=>{},cancel:()=>{}},authService:{loginNative:()=>ready},authenticated:signal(false),forceShowOutlet:signal(false),msalReady:signal(true),authErrorMessage:signal(null)});
  const completion=app.completeNativeLogin();assert.equal(requestedFlow(),'signin');assert.equal(app.authenticated(),false);
  release();await completion;assert.equal(requestedFlow(),null);assert.equal(app.authenticated(),true);assert.equal(app.forceShowOutlet(),true);
 });

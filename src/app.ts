@@ -1,4 +1,5 @@
-import { Component, Injector, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, Injector, effect, inject, signal } from '@angular/core';
+import { MobileLogo, MobileLogoSequence } from './app/auth/mobile-logo';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { AccountInfo, AuthenticationResult } from '@azure/msal-browser';
 import { MsalService } from '@azure/msal-angular';
@@ -23,9 +24,12 @@ const GLOBAL_ADMIN_DASHBOARD_URL = '/gestionale-cn/admin/dashboard';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, MobileWelcome, NativeAuthPanel],
+  imports: [RouterOutlet, RouterLink, MobileWelcome, NativeAuthPanel, MobileLogo],
   template: `
-    @if (showLoading()) {
+    @if (logo.visible()) {
+      <app-mobile-logo></app-mobile-logo>
+    }
+    @else if (showLoading()) {
       <main class="auth-loading-page">
         <section class="auth-loading-card">
           <h2>Accesso in corso...</h2>
@@ -399,6 +403,8 @@ export class App {
   private readonly injector = inject(Injector);
   protected readonly mobileAuth = inject(MobileAuthService);
   protected readonly invitationLinks = inject(InvitationDeepLinkService);
+  protected readonly logo = new MobileLogoSequence();
+  private animatedSession: string | null = null;
   private get msalService(): MsalService { return this.injector.get(MsalService); }
   private readonly currentPath = signal(window.location.pathname);
   private readonly authenticated = signal(false);
@@ -411,15 +417,24 @@ export class App {
   private postLoginRouteResolved = false;
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.logo.cancel());
     void this.invitationLinks.initialize().catch(()=>{ /* Normal login remains usable. */ });
     if (this.mobileAuth.native) {
+      void this.logo.play();
       this.msalReady.set(true);
-      void this.mobileAuth.initialize().catch(() => { /* Welcome remains available for retry. */ });
+      void this.mobileAuth.initialize().then(() => {
+        if (this.mobileAuth.signedIn()) void this.completeNativeLogin();
+      }).catch(() => { this.logo.cancel(); /* Welcome remains available for retry. */ });
       if (this.isInternalRoute()) void this.router.navigateByUrl('/', { replaceUrl: true });
       let lastLockGeneration = 0;
+      let wasSignedIn = false;
       effect(() => {
+        const signedIn = this.mobileAuth.signedIn();
+        if (wasSignedIn && !signedIn) this.logo.cancel();
+        wasSignedIn = signedIn;
         const lock = this.mobileAuth.lockGeneration();
         if (lock !== lastLockGeneration) {
+          this.logo.cancel();
           lastLockGeneration = lock;
           this.authenticated.set(false); this.forceShowOutlet.set(false);
           this.currentUser.reset(); this.authErrorMessage.set(null); this.msalReady.set(true);
@@ -427,6 +442,7 @@ export class App {
           return;
         }
         if (!this.mobileAuth.signedIn() && this.authenticated()) {
+          this.logo.cancel();
           this.authenticated.set(false);
           this.forceShowOutlet.set(false);
           this.currentUser.reset();
@@ -644,16 +660,23 @@ export class App {
 
   protected async completeNativeLogin(): Promise<void> {
     const sessionKey = this.mobileAuth.sessionKey;
+    const interactive = !!this.mobileAuth.requestedFlow();
     this.authErrorMessage.set(null);
     this.forceShowOutlet.set(false);
     this.msalReady.set(false);
     try {
       await this.authService.loginNative();
       if (sessionKey !== this.mobileAuth.sessionKey) return;
+      if (interactive && this.animatedSession !== sessionKey) {
+        this.animatedSession = sessionKey;
+        await this.logo.play();
+        if (sessionKey !== this.mobileAuth.sessionKey || !this.mobileAuth.signedIn()) return;
+      }
       this.authenticated.set(true);
       this.forceShowOutlet.set(true);
       this.mobileAuth.requestedFlow.set(null);
     } catch (error) {
+      this.logo.cancel();
       if (sessionKey !== this.mobileAuth.sessionKey) return;
       this.authenticated.set(false);
       if (['AUTH_TOKEN_INTERACTION_REQUIRED', 'AUTH_TOKEN_EXPIRED', 'SESSION_EXPIRED'].includes(this.mobileAuth.diagnostic()?.code ?? '')) {
