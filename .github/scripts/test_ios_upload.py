@@ -18,7 +18,7 @@ class UploadTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         path = pathlib.Path(directory.name) / 'fixture.ipa'
         with zipfile.ZipFile(path, 'w') as archive:
-            archive.writestr('Payload/App.app/Info.plist', plistlib.dumps(info or {'CFBundleIdentifier': BUNDLE, 'CFBundleShortVersionString': '1.0', 'CFBundleVersion': '1015'}))
+            archive.writestr('Payload/App.app/Info.plist', plistlib.dumps(info or {'CFBundleIdentifier': BUNDLE, 'CFBundleShortVersionString': '1.0', 'CFBundleVersion': '1016'}))
             archive.writestr('Payload/App.app/public/api-config.json', json.dumps(api or {'API_BASE_URL': 'https://ca-gestionale-api.wonderfulglacier-d0f085b1.italynorth.azurecontainerapps.io/api', 'API_SCOPE': 'api://71a9f6da-a231-4285-b475-37d2e65b8fe1/access_as_user'}))
             if not unsigned:
                 archive.writestr('Payload/App.app/_CodeSignature/CodeResources', 'synthetic')
@@ -36,7 +36,7 @@ class UploadTests(unittest.TestCase):
             verify_ipa(path)
 
     def test_other_identity_or_build(self):
-        base = {'CFBundleIdentifier': BUNDLE, 'CFBundleShortVersionString': '1.0', 'CFBundleVersion': '1015'}
+        base = {'CFBundleIdentifier': BUNDLE, 'CFBundleShortVersionString': '1.0', 'CFBundleVersion': '1016'}
         for field, value in [('CFBundleIdentifier', 'other.app'), ('CFBundleShortVersionString', '2.0'), ('CFBundleVersion', '1014')]:
             info = copy.copy(base)
             info[field] = value

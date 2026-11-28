@@ -7,7 +7,7 @@ import subprocess
 import sys
 import zipfile
 
-IPA_SHA256 = 'ac2592f42872fe91acf32932b643db44cded049008b3e5c181af1784d6fa8897'
+IPA_SHA256 = '67c8dca71988cf5635ae9012541d03db116f66a183c8113318ad20ce46d44d12'
 BUNDLE = 'it.panteleia.eventidicomunita'
 TEAM = 'K39JD89VPJ'
 CERT_SHA256 = 'f42b48b0e5101e43adebeb5e8b7cef010bb9867b4aab4a5cd9ed99c916befba7'
@@ -27,7 +27,7 @@ def verify_ipa(path, expected_hash=IPA_SHA256):
                 raise ValueError('UNSAFE_ARCHIVE_PATH')
         info = plistlib.loads(archive.read('Payload/App.app/Info.plist'))
         if (info.get('CFBundleIdentifier'), info.get('CFBundleShortVersionString'),
-                str(info.get('CFBundleVersion'))) != (BUNDLE, '1.0', '1015'):
+                str(info.get('CFBundleVersion'))) != (BUNDLE, '1.0', '1016'):
             raise ValueError('IPA_IDENTITY_MISMATCH')
         api = json.loads(archive.read('Payload/App.app/public/api-config.json'))
         if api.get('API_BASE_URL') != 'https://ca-gestionale-api.wonderfulglacier-d0f085b1.italynorth.azurecontainerapps.io/api':
@@ -63,7 +63,7 @@ if __name__ == '__main__':
     try:
         verify_ipa(sys.argv[1])
         verify_app(pathlib.Path(sys.argv[2]))
-        print('Original signed IPA verified: 1.0 (1015), TEST, definitive certificate')
+        print('Original signed IPA verified: 1.0 (1016), TEST, definitive certificate')
     except Exception:
         print('IPA verification failed; no upload permitted', file=sys.stderr)
         sys.exit(1)

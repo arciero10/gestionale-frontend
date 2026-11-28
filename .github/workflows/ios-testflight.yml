@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       upload_only:
-        description: Carica esclusivamente IPA originale 1015 dalla run verificata, senza build
+        description: Carica esclusivamente IPA originale 1016 dalla run verificata, senza build
         type: boolean
         default: false
       publish_testflight:
@@ -192,7 +192,7 @@ jobs:
           rm -rf "$RUNNER_TEMP/ios-signing" "$HOME/private_keys"
           rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/"*.mobileprovision
 
-  upload_original_1015:
+  upload_original_1016:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_only && github.ref == 'refs/heads/main' && github.repository == 'arciero10/gestionale-frontend' }}
     runs-on: macos-26-intel
     timeout-minutes: 30
@@ -200,9 +200,9 @@ jobs:
       contents: read
       actions: read
     env:
-      SOURCE_RUN: '46170810612'
-      SOURCE_SHA: '85e52df7c8afec1376598bc3d1fff1c5b6b24847'
-      IPA_SHA256: 'ac2592f42872fe91acf32932b643db44cded049008b3e5c181af1784d6fa8897'
+      SOURCE_RUN: '46196419882'
+      SOURCE_SHA: 'c4067ec440afb481af75640a565dce25ae89c51c'
+      IPA_SHA256: '67c8dca71988cf5635ae9012541d03db116f66a183c8113318ad20ce46d44d12'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -216,15 +216,15 @@ jobs:
           NUMBER: ${{ inputs.build_number }}
         run: |
           set -euo pipefail
-          [[ "$UPLOAD_ENABLED" == 'true' && "$UPLOAD" == 'true' && "$PUBLISH" == 'false' && "$NUMBER" == '1015' ]] || { echo 'Upload-only non autorizzato o parametri incompatibili'; exit 1; }
+          [[ "$UPLOAD_ENABLED" == 'true' && "$UPLOAD" == 'true' && "$PUBLISH" == 'false' && "$NUMBER" == '1016' ]] || { echo 'Upload-only non autorizzato o parametri incompatibili'; exit 1; }
           python3 -m unittest discover -s .github/scripts -p 'test_ios_upload.py'
           SOURCE_METADATA=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" --jq '[.head_sha,.conclusion,.status] | join(" ")')
           [[ "$SOURCE_METADATA" == "$SOURCE_SHA success completed" ]] || { echo 'Run originale non valida'; exit 1; }
       - name: Scarica esclusivamente artefatto firmato originale
         uses: actions/download-artifact@v4
         with:
-          name: ios-signed-85e52df7c8afec1376598bc3d1fff1c5b6b24847
-          run-id: '46170810612'
+          name: ios-signed-c4067ec440afb481af75640a565dce25ae89c51c
+          run-id: '46196419882'
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/original-ios
       - name: Verifica hash, firma, provisioning e metadati senza rifirmare
@@ -234,7 +234,7 @@ jobs:
           echo "$IPA_SHA256  $IPA" | shasum -a 256 -c -
           ditto -x -k "$IPA" "$RUNNER_TEMP/original-ipa-check"
           python3 .github/scripts/verify_ios_upload.py "$IPA" "$RUNNER_TEMP/original-ipa-check/Payload/App.app"
-      - name: Upload esclusivo IPA originale 1015
+      - name: Upload esclusivo IPA originale 1016
         env:
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
