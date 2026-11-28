@@ -43,3 +43,34 @@ Primary references:
 
 If Apple requires an unsupported declaration, stop rather than guessing an exemption.
 Do not change Azure, database records, memberships or ordinary application code.
+
+## Verified compliance decision
+
+For this exact IPA, usesNonExemptEncryption=false was set in App Store Connect,
+not in the signed file. Microsoft MSAL 2.17.0 references IdentityCore commit
+32a4d4937a04c51897afefeb6f93c37fb95d27da. Its AES-GCM decryptor calls Apple
+CryptoKit; asymmetric keys use Security/SecKey, and hashing/HMAC use CommonCrypto.
+The MSAL browser cache calls native WebCrypto encryption/decryption. Native HTTP
+uses URLSession/TLS; persistent account data uses Keychain. Noble contributes
+SHA-256 for PKCE, not a separate data-encryption cipher. No proprietary cipher
+or additional standalone data-encryption implementation was identified.
+
+Evidence supporting the decision:
+- https://github.com/AzureAD/microsoft-authentication-library-common-for-objc/blob/32a4d4937a04c51897afefeb6f93c37fb95d27da/IdentityCore/src/JWEResponse/MSIDAesGcmDecryptor.swift
+- https://github.com/AzureAD/microsoft-authentication-library-common-for-objc/blob/32a4d4937a04c51897afefeb6f93c37fb95d27da/IdentityCore/src/cache/crypto/MSIDAssymetricKeyKeychainGenerator.m
+- https://www.bis.gov/learn-support/encryption-controls/cryptography-for-data-confidentiality
+
+## Outcome, 28 November 2026
+
+- Upload-only workflow: https://github.com/arciero10/gestionale-frontend/actions/runs/46172929713
+- Source-build job skipped; original IPA hash, codesign and provisioning verified on macOS.
+- Apple upload succeeded; temporary upload key cleanup succeeded.
+- Apple processing state: VALID; internalBuildState: IN_BETA_TESTING.
+- Exact internal group PANTELEIA - Test Interni contains build 1015 (automatic association).
+- External group PANTELEIA - Beta Comunita does not contain build 1015.
+- externalBuildState: READY_FOR_BETA_SUBMISSION, not externally distributed.
+- No Beta App Review submission and no public App Store version association.
+- Installation is enabled for the existing internal tester; no physical iPhone installation
+  or real-device login was performed by this operation.
+- The real personal-account HTTP 403 check remains **PENDING**.
+- Azure, database records, accounts, memberships and application code were not changed.
