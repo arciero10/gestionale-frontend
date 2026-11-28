@@ -1,4 +1,4 @@
-import { Component, DestroyRef, Injector, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, Injector, effect, inject, isDevMode, signal } from '@angular/core';
 import { MobileLogo, MobileLogoSequence } from './app/auth/mobile-logo';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { AccountInfo, AuthenticationResult } from '@azure/msal-browser';
@@ -26,8 +26,8 @@ const GLOBAL_ADMIN_DASHBOARD_URL = '/gestionale-cn/admin/dashboard';
   selector: 'app-root',
   imports: [RouterOutlet, RouterLink, MobileWelcome, NativeAuthPanel, MobileLogo],
   template: `
-    @if (logo.visible()) {
-      <app-mobile-logo></app-mobile-logo>
+    @if (showNativeLoading()) {
+      <app-mobile-logo [animate]="logo.visible()" [waiting]="!logo.visible()"></app-mobile-logo>
     }
     @else if (showLoading()) {
       <main class="auth-loading-page">
@@ -47,7 +47,7 @@ const GLOBAL_ADMIN_DASHBOARD_URL = '/gestionale-cn/admin/dashboard';
             <p>Codice assistenza: {{ diagnostic.reference }}</p>
           }
           <button type="button" class="auth-retry-button" (click)="retryLogin()">Riprova accesso</button>
-          @if (mobileAuth.native) {
+          @if (mobileAuth.native && developerDiagnostics) {
             <details><summary>Diagnostica accesso</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;font-size:12px;max-height:35vh;overflow:auto">{{ accessDiagnostics() }}</pre></details>
           }
         </section>
@@ -404,6 +404,8 @@ export class App {
   protected readonly mobileAuth = inject(MobileAuthService);
   protected readonly invitationLinks = inject(InvitationDeepLinkService);
   protected readonly logo = new MobileLogoSequence();
+  protected readonly developerDiagnostics = isDevMode();
+  private readonly nativeRestoring = signal(false);
   private animatedSession: string | null = null;
   private get msalService(): MsalService { return this.injector.get(MsalService); }
   private readonly currentPath = signal(window.location.pathname);
@@ -420,11 +422,13 @@ export class App {
     inject(DestroyRef).onDestroy(() => this.logo.cancel());
     void this.invitationLinks.initialize().catch(()=>{ /* Normal login remains usable. */ });
     if (this.mobileAuth.native) {
+      this.nativeRestoring.set(true);
       void this.logo.play();
       this.msalReady.set(true);
       void this.mobileAuth.initialize().then(() => {
         if (this.mobileAuth.signedIn()) void this.completeNativeLogin();
-      }).catch(() => { this.logo.cancel(); /* Welcome remains available for retry. */ });
+      }).catch(() => { this.logo.cancel(); /* Welcome remains available for retry. */ })
+        .finally(() => this.nativeRestoring.set(false));
       if (this.isInternalRoute()) void this.router.navigateByUrl('/', { replaceUrl: true });
       let lastLockGeneration = 0;
       let wasSignedIn = false;
@@ -560,6 +564,11 @@ export class App {
   showLoading(): boolean {
     if (this.isPublicRoute() && !(this.mobileAuth.native && this.mobileAuth.requestedFlow())) return false;
     return !this.msalReady() || (this.authenticated() && this.currentUser.state() === 'loading');
+  }
+
+  showNativeLoading(): boolean {
+    return this.mobileAuth.native && !this.showAuthError() &&
+      (this.logo.visible() || this.nativeRestoring() || this.showLoading());
   }
 
   showLogin(): boolean {

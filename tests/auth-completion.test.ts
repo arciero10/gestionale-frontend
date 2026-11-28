@@ -15,6 +15,15 @@ import {rememberPlatformInvitation,clearPlatformInvitation} from '../src/app/aut
 
 const context={authenticated:true,linkedToCommunity:true,communityId:91,permissions:[],status:'LINKED'};
 
+test('native loading stays on logo through restore/profile, errors win, web is unchanged',()=>{
+ const app:any=Object.create(App.prototype), visible=signal(false), restoring=signal(true);
+ let native=true,loading=false,error=false;
+ Object.assign(app,{mobileAuth:{get native(){return native;}},logo:{visible},nativeRestoring:restoring,showLoading:()=>loading,showAuthError:()=>error});
+ assert.equal(app.showNativeLoading(),true);restoring.set(false);assert.equal(app.showNativeLoading(),false);
+ visible.set(true);assert.equal(app.showNativeLoading(),true);visible.set(false);loading=true;assert.equal(app.showNativeLoading(),true);
+ error=true;assert.equal(app.showNativeLoading(),false);error=false;native=false;assert.equal(app.showNativeLoading(),false);
+});
+
 test('logo is bounded, single-flight, cancellable and repeatable only on explicit play',async t=>{
  t.mock.timers.enable({apis:['setTimeout']});
  const logo=new MobileLogoSequence();

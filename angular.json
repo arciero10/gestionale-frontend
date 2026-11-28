@@ -67,6 +67,7 @@
               {
                 "glob": "**/*",
                 "input": "src/assets",
+                "ignore": ["fonts/Neocat*"],
                 "output": "assets"
               }
             ],

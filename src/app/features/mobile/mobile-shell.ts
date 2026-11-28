@@ -39,6 +39,7 @@ import { hasVerifiedGlobalAdmin } from '../../auth/platform-role';
     </div>
   `,
   styles: [`
+    .mobile-topbar .brand{font-family:var(--font-cammino)}
     :host{display:block;min-height:100dvh;background:var(--color-background);color:var(--color-text-primary);isolation:isolate;position:relative}
     :host::before{content:'';position:fixed;inset:0;z-index:-1;background:linear-gradient(rgba(245,246,250,.82),rgba(245,246,250,.89)),url('/images/backgrounds/mobile/Camino_Neocatecumenal_virgen_maria.webp') center 35%/cover no-repeat}
     .mobile-shell{max-width:760px;margin:auto;min-height:100dvh;background:transparent;padding-top:env(safe-area-inset-top)}

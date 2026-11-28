@@ -18,6 +18,6 @@
   </section>
 
   <footer class="welcome-footer"><p>Un progetto PANTELEIA – APS</p><p>Applicazione indipendente</p>
-    <details><summary>Diagnostica accesso</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;font-size:12px;max-height:25vh;overflow:auto">{{ accessDiagnostics() }}</pre></details>
+    @if (developerDiagnostics) { <details><summary>Diagnostica accesso</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;font-size:12px;max-height:25vh;overflow:auto">{{ accessDiagnostics() }}</pre></details> }
   </footer>
 </main>

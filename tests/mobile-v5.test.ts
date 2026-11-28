@@ -1,8 +1,27 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {MobileNavigationHistory,mobileParent,operationalMobileUrl} from '../src/app/features/mobile/mobile-navigation-history';
 import {communityMemberSections} from '../src/app/features/mobile/community-member-sections';
 const member=(personId:number,firstName:string,lastName:string,role='MEMBER')=>({personId,firstName,lastName,role});
+
+test('Neocat remains local-only, scoped to short decorative titles, and excluded from assets',()=>{
+ const styles=readFileSync('src/assets/styles.scss','utf8');
+ assert.match(styles,/src: local\('Neocat'\)/);assert.doesNotMatch(styles,/url\([^)]*Neocat/i);
+ const assets=JSON.parse(readFileSync('angular.json','utf8')).projects.app.architect.build.options.assets;
+ assert.ok(assets.find(x=>x.input==='src/assets').ignore.includes('fonts/Neocat*'));
+ const tokens=readFileSync('src/assets/mobile/_tokens.scss','utf8');
+ assert.match(tokens,/--font-cammino: 'Neocat', var\(--font-display\)/);
+ assert.doesNotMatch(tokens,/(input|button|textarea|member-copy)[^{}]*\{[^}]*font-cammino/);
+});
+
+test('production diagnostic details require Angular development mode; internal tracing is retained',()=>{
+ const root=readFileSync('src/app.ts','utf8'),welcome=readFileSync('src/app/auth/mobile-welcome.ts','utf8');
+ assert.match(root,/developerDiagnostics = isDevMode\(\)/);assert.match(welcome,/developerDiagnostics = isDevMode\(\)/);
+ assert.match(root,/mobileAuth.native && developerDiagnostics/);
+ assert.match(readFileSync('src/app/auth/mobile-welcome.html','utf8'),/@if \(developerDiagnostics\)/);
+ assert.match(readFileSync('src/app/auth/mobile-auth.service.ts','utf8'),/accessTrace\.event/);
+});
 test('role sections are ordered, complete, alphabetical and deduplicated within each section',()=>{
   const responsible=member(2,'Mario','Rossi','RESPONSIBLE');
   const sections=communityMemberSections([responsible,member(5,'Anna','Verdi','CO_RESPONSIBLE'),member(1,'Luca','Abate','PRESBYTER'),member(4,'Piero','Bianchi','CO_RESPONSIBLE'),member(3,'Paolo','Rossi'),responsible]);

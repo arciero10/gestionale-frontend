@@ -15,7 +15,7 @@ android {
         manifestPlaceholders.entraRedirectPath = entraRedirect?.path ?: '/__NOT_CONFIGURED__'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1015
+        versionCode 1016
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {

@@ -52,3 +52,4 @@ Thumbs.db
 /ios/**/*.xcuserstate
 /ios/**/xcuserdata/
 /android/local.properties
+/src/assets/fonts/Neocat-Regular_3.0.ttf

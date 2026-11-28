@@ -156,13 +156,19 @@ async function installNative(context, platform, cached = false, launchUrl = '', 
       await page.getByRole('button',{name:'Accedi',exact:true}).click();
       await page.getByLabel('Email',{exact:true}).fill('fixture@example.test');await page.locator('app-native-auth-panel button[type=submit]').click();
       await page.getByLabel('Codice di verifica').fill('000000');await page.locator('app-native-auth-panel button[type=submit]').click();
-      await page.getByRole('heading',{name:'Accesso in corso...',exact:true}).waitFor();
-      assert.equal(await logo.count(),0,'No success animation while the backend profile is pending');
+      await logo.getByRole('progressbar',{name:'Verifica della sessione'}).waitFor();
+      assert.equal(await logo.locator('img.animate').count(),0,'No success animation while the backend profile is pending');
+      assert.equal(await page.getByText('Accesso in corso...', {exact:true}).count(),0);
+      assert.equal(await page.getByText('Diagnostica accesso', {exact:true}).count(),0);
       assert.equal(await page.locator('app-mobile-home').count(),0);
-      releaseProfile();await logo.waitFor();
+      releaseProfile();await logo.locator('img.animate').waitFor();
       assert.equal(await page.locator('app-mobile-home').count(),0,'Home cannot render underneath the transition');
       await logo.waitFor({state:'detached'});await page.locator('app-mobile-home').waitFor();
       assert.equal((await page.evaluate(()=>window.__nativeCalls)).filter(x=>x==='EntraNativeAuth.start').length,1);
+      assert.equal(await page.getByText(/Diagnostica access/).count(),0);
+      assert.ok((await page.locator('.mobile-topbar .brand').evaluate(n=>getComputedStyle(n).fontFamily)).includes('Neocat'));
+      await page.getByRole('link',{name:'Profilo',exact:true}).click();await page.waitForURL('**/mobile/profilo');
+      assert.equal(await page.getByText(/Diagnostica access/).count(),0);
       await context.close();console.log(`PASS logo ${platform}: original SVG, cold start, verified profile before post-OTP animation, no content overlap`);
     }
     {
@@ -170,6 +176,22 @@ async function installNative(context, platform, cached = false, launchUrl = '', 
       const page=await context.newPage();await page.goto(base);await page.getByRole('button',{name:'Accedi',exact:true}).waitFor();
       assert.equal(await page.locator('app-mobile-logo').count(),0,'Reduced motion does not impose the 1.8 second wait');
       await context.close();console.log('PASS logo reduced motion: no imposed animation wait');
+    }
+    {
+      const context=await browser.newContext({viewport:{width:390,height:844}});await installNative(context,'ios',true);
+      await context.route('**/api/**',async route=>route.fulfill({status:route.request().method()==='OPTIONS'?204:403,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'},json:{}}));
+      const page=await context.newPage();await page.goto(base);await page.getByRole('button',{name:'Accedi',exact:true}).click();
+      await page.getByRole('heading',{name:'Accesso non completato',exact:true}).waitFor();
+      await page.getByRole('button',{name:'Riprova accesso',exact:true}).waitFor();
+      assert.equal(await page.locator('app-mobile-logo,app-mobile-home').count(),0);
+      assert.equal(await page.getByText(/Diagnostica access/).count(),0);
+      assert.match(await page.locator('body').innerText(),/IOS-PROFILE-HTTP_403/);
+      await context.close();console.log('PASS production error: support code and retry retained, diagnostic UI hidden, no content exposure');
+    }
+    if(process.env.MOBILE_PRESENTATION_ONLY==='1') {
+      const walk=dir=>fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(dir,e.name)):[path.join(dir,e.name)]);
+      assert.equal(walk(root).filter(p=>/Neocat.*\.(ttf|woff2?)$/i.test(p)).length,0,'Unlicensed Neocat binaries must not ship');
+      console.log('PASS presentation subset: no distributed Neocat binary');return;
     }
     for(const platform of ['ios','android']){
       const context=await browser.newContext({viewport:{width:390,height:844}});
@@ -708,6 +730,8 @@ async function installNative(context, platform, cached = false, launchUrl = '', 
       });
       const page = await context.newPage(), errors = [];
       page.on('pageerror', error => errors.push(error.message));
+      const traceEvents=[];
+      page.on('console',msg=>{if(msg.text().startsWith('[ACCESS]'))traceEvents.push(Promise.all(msg.args().map(arg=>arg.jsonValue())));});
       await page.goto(flow==='invitation'?base+'?inviteId='+inviteId:base);
       await page.getByRole('button', { name: flow === 'invitation' ? 'Continua' : 'Accedi', exact: true }).click();
       if (flow === 'password') await page.getByRole('button', { name: 'Accedi con password' }).click();
@@ -736,8 +760,8 @@ async function installNative(context, platform, cached = false, launchUrl = '', 
         assert.equal(new URL(page.url()).pathname,'/');
         assert.equal(await page.locator('app-mobile-home').count(),0);
         assert.equal(await page.evaluate(()=>window.__nativeCalls.filter(x=>x==='EntraNativeAuth.start').length),1);
-        await page.getByText('Diagnostica accesso',{exact:true}).click();
-        const diagnostics=await page.locator('.auth-loading-card pre').innerText();
+        assert.equal(await page.getByText('Diagnostica accesso',{exact:true}).count(),0);
+        const diagnostics=JSON.stringify(await Promise.all(traceEvents));
         assert.ok(diagnostics.includes('correlationId'));
         assert.ok(diagnostics.includes(flow==='profile-denied'?'HTTP_403':'HTTP_5XX'));
         assert.ok(!diagnostics.includes('user@example.test'));

@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnDestroy, OnInit, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, OnDestroy, OnInit, Output, inject, isDevMode } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { accessTrace } from './access-trace';
 
@@ -9,6 +9,7 @@ import { accessTrace } from './access-trace';
   styleUrl: './mobile-welcome.scss'
 })
 export class MobileWelcome implements OnInit, OnDestroy {
+  protected readonly developerDiagnostics = isDevMode();
   protected accessDiagnostics(): string { return accessTrace.reports(); }
   @Input() pendingInvitation = false;
   @Input() busy = false;
