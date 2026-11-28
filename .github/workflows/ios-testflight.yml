@@ -4,12 +4,15 @@ on:
   push:
     branches: [main]
     paths:
-      - '.github/workflows/ios-testflight.yml'
       - 'ios/**'
       - 'native/entra-native-auth/**'
       - 'package*.json'
   workflow_dispatch:
     inputs:
+      upload_only:
+        description: Carica esclusivamente IPA originale 1015 dalla run verificata, senza build
+        type: boolean
+        default: false
       publish_testflight:
         description: Genera archivio e IPA firmati (richiede Secrets Apple)
         type: boolean
@@ -33,6 +36,7 @@ concurrency:
 
 jobs:
   ios:
+    if: ${{ !inputs.upload_only }}
     runs-on: macos-26-intel
     timeout-minutes: 60
     env:
@@ -187,3 +191,65 @@ jobs:
           security delete-keychain "$RUNNER_TEMP/ios-signing.keychain-db" || true
           rm -rf "$RUNNER_TEMP/ios-signing" "$HOME/private_keys"
           rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/"*.mobileprovision
+
+  upload_original_1015:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_only && github.ref == 'refs/heads/main' && github.repository == 'arciero10/gestionale-frontend' }}
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    env:
+      SOURCE_RUN: '46170810612'
+      SOURCE_SHA: '85e52df7c8afec1376598bc3d1fff1c5b6b24847'
+      IPA_SHA256: 'ac2592f42872fe91acf32932b643db44cded049008b3e5c181af1784d6fa8897'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verifica autorizzazione e provenienza originale
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPLOAD_ENABLED: ${{ vars.IOS_TESTFLIGHT_UPLOAD_ENABLED }}
+          UPLOAD: ${{ inputs.upload_testflight }}
+          PUBLISH: ${{ inputs.publish_testflight }}
+          NUMBER: ${{ inputs.build_number }}
+        run: |
+          set -euo pipefail
+          [[ "$UPLOAD_ENABLED" == 'true' && "$UPLOAD" == 'true' && "$PUBLISH" == 'false' && "$NUMBER" == '1015' ]] || { echo 'Upload-only non autorizzato o parametri incompatibili'; exit 1; }
+          python3 -m unittest discover -s .github/scripts -p 'test_ios_upload.py'
+          SOURCE_METADATA=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" --jq '[.head_sha,.conclusion,.status] | join(" ")')
+          [[ "$SOURCE_METADATA" == "$SOURCE_SHA success completed" ]] || { echo 'Run originale non valida'; exit 1; }
+      - name: Scarica esclusivamente artefatto firmato originale
+        uses: actions/download-artifact@v4
+        with:
+          name: ios-signed-85e52df7c8afec1376598bc3d1fff1c5b6b24847
+          run-id: '46170810612'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/original-ios
+      - name: Verifica hash, firma, provisioning e metadati senza rifirmare
+        run: |
+          set -euo pipefail
+          IPA="$RUNNER_TEMP/original-ios/ipa/App.ipa"
+          echo "$IPA_SHA256  $IPA" | shasum -a 256 -c -
+          ditto -x -k "$IPA" "$RUNNER_TEMP/original-ipa-check"
+          python3 .github/scripts/verify_ios_upload.py "$IPA" "$RUNNER_TEMP/original-ipa-check/Payload/App.app"
+      - name: Upload esclusivo IPA originale 1015
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          for key in APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_PRIVATE_KEY; do
+            [[ -n "${!key}" ]] || { echo "Secret upload mancante: $key"; exit 1; }
+          done
+          umask 077
+          mkdir -p "$HOME/private_keys"
+          printf '%s' "$APP_STORE_CONNECT_PRIVATE_KEY" > "$HOME/private_keys/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8"
+          IPA="$RUNNER_TEMP/original-ios/ipa/App.ipa"
+          echo "$IPA_SHA256  $IPA" | shasum -a 256 -c -
+          xcrun altool --upload-app --type ios --file "$IPA" --apiKey "$APP_STORE_CONNECT_KEY_ID" --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
+      - name: Rimuovi credenziali upload temporanee
+        if: always()
+        run: rm -rf "$HOME/private_keys"

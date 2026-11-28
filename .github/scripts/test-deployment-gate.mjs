@@ -44,3 +44,14 @@ test('external TestFlight distribution no longer has automatic triggers',()=>{
   assert.doesNotMatch(w,/workflow_run:|schedule:|push:/);
   assert.match(w,/inputs.confirm_distribution/);
 });
+
+test('original IPA upload is manual, immutable and never rebuilds or distributes externally',()=>{
+  const w=readFileSync(new URL('../workflows/ios-testflight.yml',import.meta.url),'utf8');
+  assert.match(w,/if: \$\{\{ !inputs.upload_only \}\}/);
+  const upload=w.split('  upload_original_1015:')[1];assert.ok(upload);
+  assert.match(upload,/github.event_name == 'workflow_dispatch' && inputs.upload_only && github.ref == 'refs\/heads\/main'/);
+  for(const pin of ['46170810612','85e52df7c8afec1376598bc3d1fff1c5b6b24847','ac2592f42872fe91acf32932b643db44cded049008b3e5c181af1784d6fa8897'])assert.ok(upload.includes(pin));
+  assert.match(upload,/UPLOAD_ENABLED.*true/);assert.match(upload,/PUBLISH.*false/);assert.match(upload,/NUMBER.*1015/);
+  assert.match(upload,/shasum -a 256 -c/);assert.match(upload,/verify_ios_upload.py/);assert.match(upload,/if: always\(\)/);
+  assert.doesNotMatch(upload,/npm |npm:|xcodebuild|cap sync|betaGroups|betaAppReview|IOS_CERTIFICATE|IOS_PROVISIONING/);
+});
