@@ -1,0 +1,26 @@
+import {Component,inject,OnInit} from '@angular/core';
+import {FormsModule} from '@angular/forms';
+import {RouterLink} from '@angular/router';
+import {Notice,NoticeDraft,NoticesApiService} from '../../services/notices-api.service';
+import {CalendarApiService,CalendarEvent} from '../../services/calendar-api.service';
+@Component({selector:'app-mobile-notices',standalone:true,imports:[FormsModule,RouterLink],styleUrl:'./mobile-notices.scss',template:`
+ <header><h1>Avvisi</h1>@if(canManage){<button type="button" class="primary" [disabled]="busy" (click)="begin()"><i class="pi pi-plus" aria-hidden="true"></i> Nuovo avviso</button>}</header>
+ <div class="tabs"><button type="button" [attr.aria-pressed]="!history" [disabled]="busy" (click)="switchHistory(false)">Avvisi</button><button type="button" [attr.aria-pressed]="history" [disabled]="busy" (click)="switchHistory(true)">Storico</button></div>
+ @if(error){<p role="alert">{{error}}</p><button type="button" [disabled]="busy" (click)="load()">Ricarica</button>}@if(feedback){<p role="status">{{feedback}}</p>}
+ @if(busy){<p role="status">Operazione in corso...</p>}
+ @if(draft;as item){<form (ngSubmit)="save()"><h2>{{item.id?'Modifica avviso':'Pubblica avviso'}}</h2><label>Titolo<input name="title" [(ngModel)]="item.title" maxlength="160" required [disabled]="busy" /></label><label>Testo<textarea name="body" [(ngModel)]="item.body" maxlength="5000" rows="5" required [disabled]="busy"></textarea></label><label>Appuntamento<select name="event" [(ngModel)]="item.calendarEventId" [disabled]="busy"><option [ngValue]="null">Nessun collegamento</option>@for(ev of events;track ev.id){<option [ngValue]="ev.id">{{ev.date}} · {{ev.title}}</option>}</select></label><label class="check"><input type="checkbox" name="pinned" [(ngModel)]="item.isPinned" [disabled]="busy" /> In evidenza</label>@if(item.id){<label class="check"><input type="checkbox" name="cancelled" [(ngModel)]="item.isCancelled" [disabled]="busy" /> Avviso annullato</label>}<div class="actions"><button class="primary" type="submit" [disabled]="busy">{{item.id?'Salva modifiche':'Pubblica avviso'}}</button><button type="button" [disabled]="busy" (click)="draft=null">Annulla modifiche</button></div></form>}
+ @for(item of notices;track item.id){<article class="notice">@if(item.isPinned){<strong class="badge">In evidenza</strong>}@if(item.isCancelled){<strong class="badge">Annullato</strong>}<h2>{{item.title}}</h2><p class="meta">{{date(item.createdAt)}} · {{item.author}}</p><p class="body">{{item.body}}</p>@if(item.calendarEventId){<a [routerLink]="['/mobile/calendar',item.calendarEventId]">Appuntamento collegato <i class="pi pi-angle-right" aria-hidden="true"></i></a>}@if(canManage){<button type="button" [disabled]="busy" (click)="begin(item)"><i class="pi pi-pencil" aria-hidden="true"></i> Modifica avviso</button>}</article>}@empty{@if(!busy&&!error){<p>Nessun avviso pubblicato.</p>}}
+ @if(notices.length<total){<button type="button" [disabled]="busy" (click)="load(true)">Carica altri avvisi</button>}
+ @if(pushStatus==='NOT_CONFIGURED'){<p class="meta">Notifiche push non attive.</p>}
+`})
+export class MobileNotices implements OnInit{
+ private api=inject(NoticesApiService);private calendar=inject(CalendarApiService);
+ protected notices:Notice[]=[];protected events:CalendarEvent[]=[];protected draft:NoticeDraft|null=null;
+ protected history=false;protected canManage=false;protected total=0;private page=1;protected busy=false;protected error='';protected feedback='';protected pushStatus='';
+ ngOnInit(){void this.load();}
+ protected async load(append=false){if(this.busy)return;this.busy=true;this.error='';try{const page=append?this.page+1:1;const r=await this.api.list(this.history,page);this.notices=append?[...this.notices,...r.items]:r.items;this.page=page;this.total=r.total;this.canManage=r.canManage;this.pushStatus=r.pushStatus;}catch{this.error='Avvisi non disponibili. Verifica la connessione e la versione del backend.';}finally{this.busy=false;}}
+ protected switchHistory(value:boolean){this.history=value;this.draft=null;void this.load();}
+ protected async begin(item?:Notice){if(!this.canManage||this.busy)return;this.error='';this.feedback='';this.draft=item?{...item}:{title:'',body:'',calendarEventId:null,isPinned:false,isCancelled:false,updatedAt:'0001-01-01T00:00:00+00:00'};this.busy=true;try{const result=await this.calendar.get();this.events=result.events.filter(e=>!e.isIgnored);}catch{this.error='Collegamenti al calendario non disponibili. Il testo dell’avviso resta modificabile.';}finally{this.busy=false;}}
+ protected async save(){if(!this.draft||!this.canManage||this.busy)return;if(!this.draft.title.trim()||!this.draft.body.trim()){this.error='Inserisci titolo e testo.';return;}this.busy=true;this.error='';this.feedback='';let saved=false;try{await this.api.save(this.draft);this.draft=null;this.feedback='Avviso salvato.';saved=true;}catch(e:any){this.error=e?.error?.message??'Salvataggio non riuscito. Ricarica gli avvisi.';}finally{this.busy=false;}if(saved)await this.load();}
+ protected date(value:string){return new Intl.DateTimeFormat('it-IT',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Rome'}).format(new Date(value));}
+}

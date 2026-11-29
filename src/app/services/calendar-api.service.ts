@@ -72,4 +72,5 @@ export class CalendarApiService {
   }
   reject(id: number): Promise<unknown> { return firstValueFrom(this.http.post(`${this.base}/imports/${id}/reject`, {}).pipe(timeout(20000))); }
   update(event: CalendarEvent): Promise<unknown> { return firstValueFrom(this.http.put(`${this.base}/${event.id}`, this.edit(event)).pipe(timeout(20000))); }
+  create(event:CalendarEvent):Promise<{event:CalendarEvent;canManage:boolean}>{return firstValueFrom(this.http.post<{event:CalendarEvent;canManage:boolean}>(this.base,this.edit(event)).pipe(timeout(20000)));}
 }

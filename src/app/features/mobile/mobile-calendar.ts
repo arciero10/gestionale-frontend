@@ -1,15 +1,22 @@
 import { Component, inject, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CalendarApiService, CalendarData, CalendarImportSummary, calendarDate, calendarSections } from '../../services/calendar-api.service';
+import {monthCells,shiftMonth} from './calendar-month';
 
 @Component({
   selector: 'app-mobile-calendar', standalone: true, imports: [RouterLink],
+  styleUrl:'./calendar-month.scss',
   template: `
     <h1>Calendario</h1>
     @if (loading) { <p role="status">Caricamento calendario...</p> }
     @if (error) { <section role="alert"><p>{{ error }}</p><button (click)="load()">Riprova</button></section> }
     @if (data; as calendar) {
-      @if (calendar.canManage) { <a class="primary" routerLink="/mobile/calendar/import"><i class="pi pi-upload" aria-hidden="true"></i> Importa calendario</a> }
+      @if (calendar.canManage) { <a class="primary" routerLink="/mobile/calendar/new"><i class="pi pi-plus" aria-hidden="true"></i> Nuovo appuntamento</a> <a class="primary" routerLink="/mobile/calendar/import"><i class="pi pi-upload" aria-hidden="true"></i> Importa calendario</a> }
+      <div class="calendar-modes" aria-label="Vista calendario"><button type="button" [attr.aria-pressed]="view==='list'" (click)="view='list';selectedDate=null">Prossimi eventi</button><button type="button" [attr.aria-pressed]="view==='month'" (click)="view='month'">Mese</button></div>
+      @if(view==='month'){
+        <div class="month-controls"><button type="button" aria-label="Mese precedente" title="Mese precedente" (click)="move(-1)"><i class="pi pi-chevron-left" aria-hidden="true"></i></button><h2>{{monthLabel}}</h2><button type="button" aria-label="Mese successivo" title="Mese successivo" (click)="move(1)"><i class="pi pi-chevron-right" aria-hidden="true"></i></button></div>
+        <div class="month-grid">@for(label of ['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];track $index){<span class="weekday">{{label}}</span>}@for(day of cells;track $index){@if(day){<button type="button" [class.has-events]="day.count>0" [attr.aria-pressed]="selectedDate===day.date" [attr.aria-label]="dateLabel(day.date)+' · '+day.count+' appuntamenti'" (click)="selectedDate=day.date">{{day.day}}@if(day.count){<small>{{day.count}}</small>}</button>}@else{<span></span>}}</div>
+      }
       @for (section of sections(); track section.title) {
         <h2>{{ section.title }}</h2>
         @for (event of section.events; track event.id) {
@@ -41,13 +48,18 @@ export class MobileCalendar implements OnInit {
   protected imports: CalendarImportSummary[] = [];
   protected loading = false; protected error = ''; protected importsError = '';
   protected readonly dateLabel = calendarDate;
-  protected sections() { return this.data ? calendarSections(this.data.events, this.data.today) : []; }
+  protected view:'month'|'list'='list';protected month='';protected selectedDate:string|null=null;
+  protected get cells(){return this.month?monthCells(this.month,this.data?.events.filter(x=>!x.isCancelled&&!x.isIgnored&&x.date).map(x=>x.date!)??[]):[];}
+  protected get monthLabel(){return this.month?new Intl.DateTimeFormat('it-IT',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(this.month+'-01T12:00:00Z')):'';}
+  protected move(offset:number){this.month=shiftMonth(this.month,offset);this.selectedDate=null;}
+  protected sections() { if(!this.data)return [];if(this.view==='month'){const events=this.data.events.filter(x=>!x.isCancelled&&!x.isIgnored&&(this.selectedDate?x.date===this.selectedDate:x.date?.startsWith(this.month))).sort((a,b)=>`${a.date} ${a.startTime??''}`.localeCompare(`${b.date} ${b.startTime??''}`));return events.length?[{title:this.selectedDate?this.dateLabel(this.selectedDate):this.monthLabel,events}]:[];}return calendarSections(this.data.events, this.data.today); }
   protected cancelled() { return this.data?.events.filter(x => x.isCancelled) ?? []; }
   ngOnInit(): void { void this.load(); }
   protected async load(): Promise<void> {
     this.loading = true; this.error = ''; this.data = null;
     try {
       this.data = await this.api.get();
+      this.month=this.data.today.slice(0,7);
       if (this.data.canManage) try { this.imports = await this.api.imports(); } catch { this.importsError = 'Bozze non disponibili. Riprova.'; }
     } catch { this.error = 'Calendario non disponibile. Riprova tra poco.'; }
     finally { this.loading = false; }

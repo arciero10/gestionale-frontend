@@ -39,6 +39,7 @@ jobs:
           node scripts/test-auth-completion.mjs
           node scripts/test-ios-msal-configuration.mjs
           node scripts/test-mobile-v5.mjs
+          node scripts/test-calendar-month.mjs
           node --test tests/testflight-external.test.mjs
       - run: npm run build
       - uses: actions/upload-artifact@v4

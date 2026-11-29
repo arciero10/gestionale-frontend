@@ -8,7 +8,7 @@ interface Recipient{personId:number;firstName:string;lastName:string;email:strin
  <h1>Destinatari email TEST</h1><form class="search" (ngSubmit)="search()"><label>Cerca fratello<input name="query" [(ngModel)]="query" required minlength="2" maxlength="100" /></label><button type="submit" aria-label="Cerca destinatari" [disabled]="busy || query.trim().length<2"><i class="pi pi-search" aria-hidden="true"></i></button></form>
  @if(error){<p role="alert">{{error}}</p>}@if(feedback){<p role="status">{{feedback}}</p>}
  @for(row of rows;track row.personId){<article class="parish"><h2>{{row.firstName}} {{row.lastName}}</h2><p>{{row.email}}</p><p>{{row.allowed?'Autorizzato':'Non autorizzato'}}</p><button type="button" [disabled]="busy" (click)="selected=row">{{row.allowed?'Revoca autorizzazione':'Autorizza per sette giorni'}}</button></article>}
- @if(selected;as row){<section role="dialog" aria-modal="true" aria-label="Conferma destinatario TEST"><h2>{{row.allowed?'Revoca invii TEST':'Conferma destinatario TEST'}}</h2><p>{{row.email}}</p><button type="button" [disabled]="busy" (click)="save(row)">Conferma</button><button type="button" [disabled]="busy" (click)="selected=null">Annulla</button></section>}
+ @if(selected;as row){<section aria-label="Conferma destinatario TEST"><h2>{{row.allowed?'Revoca invii TEST':'Conferma destinatario TEST'}}</h2><p>{{row.email}}</p><button type="button" [disabled]="busy" (click)="save(row)">Conferma</button><button type="button" [disabled]="busy" (click)="selected=null">Annulla</button></section>}
 `})
 export class TestEmailRecipients{
  private http=inject(HttpClient);private url=getApiConfiguration().apiBaseUrl+'/admin/test-email-recipients';

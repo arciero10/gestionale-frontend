@@ -33,7 +33,9 @@ test('ordinary mobile home and web destinations remain unchanged',()=>{
 });
 test('mobile admin routes and template deny absent or revoked role',()=>{
  const routes=readFileSync('src/app/features/mobile/mobile.routes.ts','utf8');
- assert.equal((routes.match(/canMatch: \[mobileGlobalAdminGuard\]/g)||[]).length,6);
+ const adminRoutes=routes.split('\n').filter(line=>/\{\s*path:\s*'admin(?:\/[^']*)?'/.test(line));
+ assert.ok(adminRoutes.some(line=>line.includes("'admin/test-email-recipients'")),'TEST recipient administration has an explicit protected route');
+ for(const line of adminRoutes)assert.match(line,/canMatch: \[mobileGlobalAdminGuard\]/,'Every admin route, including new ones, must retain verified global authorization');
  assert.match(routes,/current.state\(\) === 'ready' && hasVerifiedGlobalAdmin/);
  const page=readFileSync('src/app/features/mobile/mobile-admin.ts','utf8');assert.match(page,/@if \(authorized\)/);assert.doesNotMatch(page,/HttpClient|localStorage|isOnboardingAdmin/);
 });

@@ -511,6 +511,7 @@ async function installNative(context, platform, cached = false, launchUrl = '', 
       let bootstrapApproved = false;
       let queueReviewed=false,roleChanged=false;
       let communityManager = flow === 'calendar-manager' || flow === 'directory-manager';
+      const noticesFixture=[];
       let directoryConfirmed = false;
       const inviteId='aaaaaaaa-1234-4321-8123-aaaaaaaaaaaa';let invitationAccepted=false;
       const savedInvitations=[];let emailDeliveryState='NOT_SENT';
@@ -590,10 +591,24 @@ async function installNative(context, platform, cached = false, launchUrl = '', 
           else await route.fulfill({headers,json:[]});
           return;
         }
+        if(apiPath==='/api/mobile/notices'||/^\/api\/mobile\/notices\/\d+$/.test(apiPath)){
+          assert.equal(route.request().headers().authorization,'Bearer sdk-api-test-token');
+          if(route.request().method()==='POST'||route.request().method()==='PUT'){
+            if(!communityManager){await route.fulfill({status:403,headers,json:{}});return;}
+            const body=route.request().postDataJSON();assert.ok(body.title.trim()&&body.body.trim());
+            if(route.request().method()==='POST')noticesFixture.push({...body,id:701,author:'Referente fixture',createdAt:'2026-11-19T10:00:00Z',updatedAt:'2026-11-19T10:00:00Z'});
+            else Object.assign(noticesFixture.find(x=>x.id===701),body,{updatedAt:'2026-11-19T11:00:00Z'});
+            await route.fulfill({headers,json:{id:701,pushStatus:'NOT_CONFIGURED'}});return;
+          }
+          const history=new URL(route.request().url()).searchParams.get('history')==='true';const items=noticesFixture.filter(x=>history||!x.isCancelled);
+          await route.fulfill({headers,json:{items,total:items.length,page:1,canManage:communityManager,pushStatus:'NOT_CONFIGURED'}});return;
+        }
         if (apiPath.startsWith('/api/mobile/calendar')) {
           if (!flow.startsWith('calendar-')) { await route.fulfill({headers,json:{today:'2026-11-19',canManage:false,events:[]}}); return; }
           assert.equal(route.request().headers().authorization, 'Bearer sdk-api-test-token');
-          if (apiPath.endsWith('/imports/text')) {
+          if(apiPath==='/api/mobile/calendar'&&route.request().method()==='POST'){
+            assert.equal(communityManager,true);const body=route.request().postDataJSON();assert.equal(body.title,'Appuntamento manuale fixture');Object.assign(calendarEvent,body,{id:501});await route.fulfill({status:201,headers,json:{event:calendarEvent,canManage:true}});
+          } else if (apiPath.endsWith('/imports/text')) {
             assert.ok(route.request().postDataJSON().text.includes('20 novembre'));
             await route.fulfill({status:201,headers,json:{id:71,existing:false}});
           } else if (apiPath.endsWith('/imports/excel')) {
@@ -863,7 +878,19 @@ async function installNative(context, platform, cached = false, launchUrl = '', 
           assert.deepEqual(await page.locator('.mobile-bottom a span').allTextContents(),['Home','Calendario','Comunità','Profilo']);
           await verifyMobileDesign(page); await page.screenshot({path:path.join(output,`${flow}-${width}.png`),fullPage:true});
         }
-        console.log(`PASS ${flow}: Home, incarico, calendario, revisione e permessi`);
+        await page.locator('.mobile-bottom').getByRole('link',{name:'Calendario',exact:true}).click();
+        await page.getByRole('button',{name:'Mese',exact:true}).click();await page.locator('.month-grid button').first().waitFor();assert.equal(await page.locator('.month-grid button').count(),30);
+        for(const width of [320,390,412]){await page.setViewportSize({width,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.ok(await page.locator('.month-grid button').evaluateAll(nodes=>nodes.every(n=>{const r=document.createRange();r.selectNode(n.firstChild);return r.getClientRects().length===1;})),'Day digits never wrap on narrow screens');await page.screenshot({path:path.join(output,`${flow}-month-${width}.png`),fullPage:true});}
+        await page.getByRole('button',{name:'Mese successivo',exact:true}).click();await page.getByRole('heading',{name:'dicembre 2026',exact:true}).waitFor();
+        if(communityManager){await page.getByRole('link',{name:'Nuovo appuntamento',exact:true}).click();await page.getByLabel('Titolo',{exact:true}).fill('Appuntamento manuale fixture');await page.getByRole('button',{name:'Pubblica appuntamento',exact:true}).click();await page.getByRole('heading',{name:'Appuntamento manuale fixture',exact:true}).waitFor();}
+        else assert.equal(await page.getByRole('link',{name:'Nuovo appuntamento',exact:true}).count(),0);
+        await page.locator('.mobile-bottom').getByRole('link',{name:'Home',exact:true}).click();await page.locator('.community-card').click();await page.locator('.area-link').filter({hasText:'Avvisi'}).click();await page.getByRole('heading',{name:'Avvisi',exact:true}).waitFor();
+        if(communityManager){
+          await page.getByRole('button',{name:'Nuovo avviso',exact:true}).click();await page.getByLabel('Titolo',{exact:true}).fill('Avviso fixture');await page.getByLabel('Testo',{exact:true}).fill('Comunicazione della comunità');await page.getByLabel('In evidenza',{exact:true}).check();await page.getByRole('button',{name:'Pubblica avviso',exact:true}).click();await page.locator('.notice').filter({hasText:'Avviso fixture'}).waitFor();
+          await page.getByRole('button',{name:'Modifica avviso',exact:true}).click();await page.getByLabel('Avviso annullato',{exact:true}).check();await page.getByRole('button',{name:'Salva modifiche',exact:true}).click();await page.getByText('Nessun avviso pubblicato.',{exact:true}).waitFor();await page.getByRole('button',{name:'Storico',exact:true}).click();await page.locator('.notice').filter({hasText:'Avviso fixture'}).waitFor();
+        }else assert.equal(await page.getByRole('button',{name:'Nuovo avviso',exact:true}).count(),0);
+        await page.getByText('Notifiche push non attive.',{exact:true}).waitFor();for(const width of [320,390,412]){await page.setViewportSize({width,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:path.join(output,`${flow}-notices-${width}.png`),fullPage:true});}
+        console.log(`PASS ${flow}: Home, incarico, calendario mensile, creazione, avvisi, storico e permessi`);
       }
       if (flow.startsWith('directory-')) {
         await page.locator('.retreat-card').click();

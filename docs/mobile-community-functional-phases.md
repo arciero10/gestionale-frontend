@@ -26,6 +26,17 @@ for app embedding/distribution. No new embedding authorization was supplied.
 The font is NOT considered deployed or visibly verified on iOS/Android; fallback
 is retained and no font binary is added to Git or a package.
 
+## C: calendar and notices
+
+The existing calendar API/editor/import/assignments are reused. Added month grid,
+upcoming-event view and authorized manual creation on the same CalendarEvent
+source. Italian dates are stable across device timezones; event time stays Rome
+wall-clock. Notices now have a scoped backend API and mobile publication/edit,
+pin/cancellation/history, optional existing-event link, author/date and pagination.
+Backend checks role/delegation, membership, cross-community event links and stale
+writes; the UI is not an authorization boundary. PushStatus is NOT_CONFIGURED.
+The AddCommunityNotices migration is prepared, not applied. No push was sent.
+
 ## D: existing retreat module is not a verified backend workflow
 
 The reused gestionaleCN/convivenze/convivenze.ts imports DEMO_CONVIVENZE,

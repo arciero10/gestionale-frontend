@@ -32,10 +32,10 @@ import { CalendarEvent, CalendarPerson, CALENDAR_TYPES } from '../../services/ca
         </fieldset>
       }
       <button type="button" (click)="add()"><i class="pi pi-plus" aria-hidden="true"></i> Aggiungi incarico</button>
-      @if (!published()) {
+      @if (!published() && !creating()) {
         <label class="check"><input type="checkbox" [(ngModel)]="ev.isIgnored" /> Escludi questa riga dall'importazione</label>
         <label class="check"><input type="checkbox" [(ngModel)]="ev.reviewConfirmed" /> Ho verificato data, titolo e incarichi</label>
-      } @else { <label class="check"><input type="checkbox" [(ngModel)]="ev.isCancelled" /> Evento annullato</label> }
+      } @else if(!creating()) { <label class="check"><input type="checkbox" [(ngModel)]="ev.isCancelled" /> Evento annullato</label> }
       @if (ev.possibleDuplicate) { <p class="warning">Possibile duplicato</p> }
       <label class="check"><input type="checkbox" [(ngModel)]="ev.duplicateConfirmed" /> Confermo l'eventuale duplicazione intenzionale</label>
     }
@@ -50,6 +50,7 @@ export class CalendarEventEditor {
   readonly event = input.required<CalendarEvent>();
   readonly people = input<CalendarPerson[]>([]);
   readonly published = input(false);
+  readonly creating = input(false);
   protected readonly types = CALENDAR_TYPES;
   protected add(): void { this.event().assignments.push({ personId: null, rawName: '', label: 'Preparazione', reminderDaysBefore: null }); }
 }
