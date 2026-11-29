@@ -27,6 +27,7 @@ export const MOBILE_ADMIN_SECTIONS = [
         }
       </nav>
     }
+    <a class="row" routerLink="/mobile/admin/test-email-recipients"><i class="pi pi-envelope" aria-hidden="true"></i> Destinatari email TEST</a>
     <a class="row" routerLink="/mobile/account-security"><i class="pi pi-shield" aria-hidden="true"></i> Account e sicurezza</a>
   } @else { <p role="alert">Accesso amministrativo non autorizzato.</p> }
 `, styles: [`

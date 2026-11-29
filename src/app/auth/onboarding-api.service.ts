@@ -21,7 +21,7 @@ export interface CommunityAccessRequest {
 }
 export interface OnboardingResult { status: string; requestId: number; context: CurrentUserContext; }
 export interface CommunityInvitation { id: number; publicId: string; personId: number; status: string; expiresAt: string; emailStatus?: 'NOT_SENT' | 'SENT' | 'FAILED' | 'BLOCKED_BY_TEST_MODE'; emailSentAt?: string; emailLastAttemptAt?: string; emailAttemptCount?: number }
-export interface CreatedInvitation extends CommunityInvitation { invitationUrl: string; deliveryStatus: string; mail: { to: string; subject: string; body: string } }
+export interface CreatedInvitation extends CommunityInvitation { invitationUrl: string; deliveryStatus: string; emailLastErrorCode?:string|null; mail: { to: string; subject: string; body: string } }
 export interface OwnOnboardingRequest {
     queueStatus?:string;applicationAccess?:string;needsCommunityCensus?:boolean;reviewMessage?:string|null;
     referentName?:string;referentContact?:string;responsibleAvailable?:boolean;

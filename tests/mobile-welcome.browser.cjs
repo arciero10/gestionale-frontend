@@ -1158,9 +1158,12 @@ async function installNative(context, platform, cached = false, launchUrl = '', 
         assert.equal(await page.getByRole('link', {name:'Richieste accesso'}).getAttribute('href'), '/mobile/approvazioni');
         assert.equal(approvalCalls,0,'Community directory does not fetch approval history');
         assert.equal(await page.locator('app-mobile-community table, app-mobile-community app-member-editor').count(), 0);
-        await openCommunityMenu(page);await page.getByRole('link', { name: 'Aggiungi fratello', exact: true }).click();
+        if(await page.locator('details.admin-menu').evaluate(n=>n.open))await page.locator('details.admin-menu summary').click();
+        assert.equal(await page.locator('details.admin-menu a').filter({hasText:'Aggiungi fratello'}).count(),0,'Add member is outside overflow menu');
+        await page.getByRole('link', { name: 'Aggiungi fratello', exact: true }).click();
         await page.waitForURL(url => url.pathname === '/mobile/community/add');
         await page.locator('app-member-editor').waitFor();
+        assert.equal(await page.getByLabel('Tappa del Cammino',{exact:true}).count(),0,'New member inherits community stage instead of requesting a second value');
         assert.equal(await page.locator('app-mobile-community').count(), 0);
         assert.equal(await page.locator('app-member-editor').count(), 1);
         await page.getByLabel('Nome', { exact: true }).fill('Nuovo');
@@ -1186,9 +1189,7 @@ async function installNative(context, platform, cached = false, launchUrl = '', 
         assert.deepEqual(await page.getByLabel('Coniuge opzionale').locator('option').allTextContents(), ['Nessun collegamento','Anna Rossi','Marco Verdi']);
         await verifyMobileDesign(page); await page.screenshot({path:path.join(output,'community-add.png'),fullPage:true});
         await page.getByRole('button', { name: 'Salva fratello', exact: true }).click();
-        await page.waitForURL(url => url.pathname === '/mobile/community');
-
-        await page.locator('[data-section="Fratelli"] .member-row').filter({hasText:'Nuovo Fratello'}).click();
+        await page.waitForURL(url => /^\/mobile\/community\/member\/\d+$/.test(url.pathname));
         await page.getByRole('heading', {name:'Nuovo Fratello',exact:true}).waitFor();
         await page.getByText('Non ancora registrato', {exact:true}).waitFor();
         await page.getByRole('button', {name:'Modifica scheda'}).click();
@@ -1226,7 +1227,7 @@ async function installNative(context, platform, cached = false, launchUrl = '', 
         for (const width of [320,390,393,412]) {
           await page.setViewportSize({width,height:844});
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-          await openCommunityMenu(page);const add = page.getByRole('link', {name:'Aggiungi fratello',exact:true});
+          const add = page.getByRole('link', {name:'Aggiungi fratello',exact:true});
           assert.ok(await add.evaluate(n => n.getBoundingClientRect().height >= 48 && n.scrollWidth <= n.clientWidth));
           await verifyMobileDesign(page); await page.screenshot({path:path.join(output,`community-manager-${width}.png`),fullPage:true});
         }

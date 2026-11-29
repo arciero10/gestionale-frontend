@@ -17,7 +17,7 @@ export interface MemberDraft { firstName: string; lastName: string; email: strin
       }
       @if (editPhone) { <label>Telefono opzionale<input name="phone" [(ngModel)]="draft.phone" type="tel" maxlength="32" [disabled]="busy" /></label> }
       @if (editEmail) { <label>Email opzionale<input name="email" [(ngModel)]="draft.email" type="email" email maxlength="256" [disabled]="busy" /></label> }
-      <label>Tappa del Cammino<select name="stage" [(ngModel)]="draft.stage" [disabled]="busy"><option value="">Non indicata</option>@for (stage of stages; track stage) { <option [value]="stage">{{ stage }}</option> }</select></label>
+      @if (editStage) { <label>Tappa del Cammino<select name="stage" [(ngModel)]="draft.stage" [disabled]="busy"><option value="">Non indicata</option>@for (stage of stages; track stage) { <option [value]="stage">{{ stage }}</option> }</select></label> }
       <label>Ruolo nella comunità<select name="role" [(ngModel)]="draft.role" [disabled]="busy || roles.length < 2">@for (role of roles; track role) { <option [value]="role">{{ roleLabel(role) }}</option> }</select></label>
       @if (editSpouse) {
         <label>Coniuge opzionale<select name="spouseId" [(ngModel)]="draft.spouseId" [disabled]="busy"><option [ngValue]="null">Nessun collegamento</option>@for (person of spouseCandidates; track person.personId) { <option [ngValue]="person.personId">{{ person.firstName }} {{ person.lastName }}</option> }</select></label>
@@ -36,6 +36,7 @@ export class MemberEditor {
   @Input() editPhone = true;
   @Input() editEmail = true;
   @Input() editBirth = true;
+  @Input() editStage = true;
   @Input() editSpouse = false;
   @Input() spouseCandidates: { personId: number; firstName: string; lastName: string }[] = [];
   @Output() readonly saved = new EventEmitter<void>();

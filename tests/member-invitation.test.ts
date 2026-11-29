@@ -79,3 +79,11 @@ test('retry keeps ID loading state and link; failure remains readable',async()=>
   broken.component.setResult({...result,status:'PENDING',emailStatus:'FAILED'});await broken.component.retry();
   assert.ok(broken.component.failure.includes('Il link resta disponibile'));assert.ok(!broken.component.failure.includes('SECRET'));broken.injector.destroy();
 });
+
+test('safe delivery error codes are readable without leaking provider details',()=>{
+ const {component,injector}=harness(async()=>result);
+ component.setResult({...result,status:'PENDING',emailStatus:'BLOCKED_BY_TEST_MODE',emailLastErrorCode:'RECIPIENT_NOT_ALLOWED'});
+ assert.equal(component.label,'Destinatario non autorizzato agli invii TEST.');
+ component.setResult({...result,status:'PENDING',emailStatus:'FAILED',emailLastErrorCode:'SECRET_PROVIDER_DETAIL'});
+ assert.equal(component.label,'Invito creato, ma email non inviata');injector.destroy();
+});

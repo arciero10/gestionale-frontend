@@ -14,7 +14,7 @@ import { CurrentUserService } from '../../auth/current-user.service';
     }
     @if (created) {
       <p class="badge" [class.warning]="created.emailStatus !== 'SENT' || created.status !== 'PENDING'" [class.error]="created.emailStatus === 'FAILED'" role="status">{{ deliveryLabel }}</p>
-      @if (created.emailStatus === 'SENT') { <p>Email inviata a: {{ created.mail.to }}</p> }
+      @if (created.emailStatus === 'SENT') { <p>Invio accettato dal servizio email per: {{ created.mail.to }}</p> }
       <p>Scadenza: {{ created.expiresAt | date:'dd/MM/yyyy HH:mm' }}</p>
       @if (created.status === 'EXPIRED' || created.status === 'CANCELLED') { <button type="button" class="primary" (click)="newInvitation()">Crea nuovo invito</button> }
       @else if (created.status === 'PENDING') {
@@ -46,6 +46,9 @@ export class CommunityMemberInvitation implements OnChanges, OnDestroy {
     if(this.created?.status==='EXPIRED')return 'Invito scaduto';
     if(this.created?.status==='CANCELLED')return 'Invito annullato';
     if(this.created?.status==='ACCEPTED')return 'Account collegato';
+    if(this.created?.emailLastErrorCode==='RECIPIENT_NOT_ALLOWED')return 'Destinatario non autorizzato agli invii TEST.';
+    if(this.created?.emailLastErrorCode==='PROVIDER_AUTHORIZATION')return 'Il servizio email non ha autorizzato l’invio.';
+    if(this.created?.emailLastErrorCode==='RECIPIENT_POLICY_UNAVAILABLE')return 'Verifica destinatari TEST temporaneamente non disponibile.';
     return ({SENT:'Invito inviato',FAILED:'Invito creato, ma email non inviata',BLOCKED_BY_TEST_MODE:'Invio email bloccato in ambiente TEST.',NOT_SENT:'Invito creato · Email preparata, non inviata'} as Record<string,string>)[this.created?.emailStatus||'NOT_SENT'] ?? 'Invito creato';
   }
   protected newInvitation():void { this.created=null;this.pending=false;this.open(); }

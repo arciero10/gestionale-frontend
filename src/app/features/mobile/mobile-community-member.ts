@@ -21,7 +21,7 @@ import { CommunityMemberInvitation } from './community-member-invitation';
         <h1>{{ creating ? 'Aggiungi fratello' : 'Modifica scheda' }}</h1>
         <app-member-editor [draft]="draft" [roles]="roles" [busy]="busy"
           [editPhone]="creating || !!detail?.canEditPhone" [editEmail]="creating || !!detail?.canEditEmail"
-          [editBirth]="creating || !!detail?.canEditBirthDate" [editSpouse]="manageSpouse" [spouseCandidates]="spouseOptions?.candidates || []"
+          [editBirth]="creating || !!detail?.canEditBirthDate" [editStage]="!creating" [editSpouse]="manageSpouse" [spouseCandidates]="spouseOptions?.candidates || []"
           (saved)="save()" (cancelled)="cancel()" />
       } @else if (detail) {
         <header class="profile-head"><span class="avatar">
@@ -123,7 +123,8 @@ export class MobileCommunityMember implements OnInit, OnDestroy {
     if (this.busy || !(this.creating ? this.allowed : this.detail?.canEdit)) return;
     if (!this.draft.firstName.trim()) { this.error = 'Inserisci il nome.'; return; }
     this.busy = true; this.error = '';
-    const payload: MemberWrite = { firstName: this.draft.firstName.trim(), lastName: this.draft.lastName.trim(), stage: this.draft.stage, role: this.draft.role };
+    const payload: MemberWrite = { firstName: this.draft.firstName.trim(), lastName: this.draft.lastName.trim(), role: this.draft.role };
+    if (!this.creating) payload.stage = this.draft.stage;
     if (this.creating || this.detail?.canEditEmail) payload.email = this.draft.email.trim();
     if (this.creating || this.detail?.canEditPhone) payload.phone = this.draft.phone.trim();
     if (this.creating || this.detail?.canEditBirthDate) {
@@ -135,8 +136,8 @@ export class MobileCommunityMember implements OnInit, OnDestroy {
     }
     try {
       if (this.creating) {
-        await this.api.createMember(payload);
-        await this.router.navigateByUrl('/mobile/community');
+        const created = await this.api.createMember(payload);
+        await this.router.navigateByUrl('/mobile/community/member/' + created.personId);
       } else {
         await this.api.updateMember(this.id!, payload); await this.load(this.id); this.feedback = 'Scheda aggiornata.';
       }

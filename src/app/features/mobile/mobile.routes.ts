@@ -27,6 +27,7 @@ export default [{ path: '', component: MobileShell, children: [
   { path: '', redirectTo: 'home', pathMatch: 'full' },
   { path: 'admin', loadComponent: () => import('./mobile-admin').then(c => c.MobileAdmin), canMatch: [mobileGlobalAdminGuard] },
   { path: 'admin/communities', loadComponent: () => import('./mobile-admin-communities').then(c => c.MobileAdminCommunities), canMatch: [mobileGlobalAdminGuard] },
+  { path: 'admin/test-email-recipients', loadComponent: () => import('./test-email-recipients').then(c => c.TestEmailRecipients), canMatch: [mobileGlobalAdminGuard] },
   { path: 'admin/approvals', loadComponent: () => import('./mobile-admin-requests').then(c => c.MobileAdminRequests), canMatch: [mobileGlobalAdminGuard] },
   { path: 'admin/responsibles', loadComponent: () => import('./mobile-admin-roles').then(c => c.MobileAdminRoles), canMatch: [mobileGlobalAdminGuard] },
   { path: 'admin/delegations', loadComponent: () => import('./mobile-admin-roles').then(c => c.MobileAdminRoles), canMatch: [mobileGlobalAdminGuard] },
@@ -55,6 +56,7 @@ export default [{ path: '', component: MobileShell, children: [
   { path: 'community/import/:id', loadComponent: () => import('./mobile-directory-import').then(c => c.MobileDirectoryImport), canMatch: [linkedGuard] },
   { path: 'community/import/:id/row/:rowId', loadComponent: () => import('./mobile-directory-import-row').then(c => c.MobileDirectoryImportRow), canMatch: [linkedGuard] },
   { path: 'community/add', loadComponent: () => import('./mobile-community-member').then(c => c.MobileCommunityMember), canMatch: [linkedGuard] },
+  { path: 'community/settings', loadComponent: () => import('./community-settings').then(c => c.CommunitySettings), canMatch: [linkedGuard] },
   { path: 'community/member/:id', loadComponent: () => import('./mobile-community-member').then(c => c.MobileCommunityMember), canMatch: [linkedGuard] },
   { path: 'convivenze', loadComponent: () => import('../gestionaleCN/convivenze/convivenze').then(c => c.Convivenze), canMatch: [linkedGuard] },
   { path: 'posti-convivenza', loadComponent: () => import('../gestionaleCN/posti-convivenza/posti-convivenza').then(c => c.PostiConvivenza), canMatch: [linkedGuard, structureGuard] }
